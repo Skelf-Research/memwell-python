@@ -1,180 +1,106 @@
-# Ulroy Python Client
+# memwell-python
 
-A Python client library for the Ulroy API, supporting both synchronous and asynchronous operations.
+Python client for [memwell](https://github.com/Skelf-Research/memwell), a self-hosted memory
+store for AI agents. It has a blocking client and an asyncio client with the same methods,
+and depends only on `httpx`.
 
-## Installation
+Docs: <https://skelf-research.github.io/memwell-docs/>.
+
+Status: early (0.1), tracking the memwell 0.1 API. Not yet published to PyPI; install from
+GitHub.
+
+## Install
 
 ```bash
-pip install ulroy
+uv add "memwell-client @ git+https://github.com/Skelf-Research/memwell-python"
+# or
+pip install "git+https://github.com/Skelf-Research/memwell-python"
 ```
 
-## Usage
+You also need a running memwell server. The quickest way:
 
-### Synchronous Client
+```bash
+git clone https://github.com/Skelf-Research/memwell && cd memwell
+uv run memwell serve        # http://127.0.0.1:8000
+```
+
+## Quick start
 
 ```python
-from ulroy.sync import UlroyClient
+from memwell_client import MemwellClient
 
-# Initialize the client
-client = UlroyClient(api_key="your-api-key")
+with MemwellClient() as mw:                      # uses $MEMWELL_URL or http://127.0.0.1:8000
+    mw.add("assistant", [
+        {"text": "The user prefers short answers", "metadata": {"kind": "preference"}},
+        {"text": "The user is learning Rust and uses Neovim", "document_id": "chat-42"},
+    ], create=True)                              # create the collection if it is missing
 
-# List all indexes
-indexes = client.index.list()
+    for hit in mw.search("assistant", "what is the user learning?", k=3):
+        print(round(hit["score"], 4), hit["text"])
 
-# Query a specific index
-results = client.index.query(
-    index_id="your-index-id",
-    query="your search query",
-    top_k=10
-)
-
-# List documents in an index
-documents = client.document.list(index_id="your-index-id")
-
-# Index a document and wait for completion
-task = client.document.index(
-    index_id="your-index-id",
-    document_id="doc-123",
-    content="Your document content",
-    metadata={"source": "example"},
-    wait=True,  # Wait for indexing to complete
-    poll_interval=1.0,  # Check status every second
-    timeout=300.0  # Timeout after 5 minutes
-)
-
-# Delete entries from an index and wait for completion
-task = client.index.delete_entries(
-    index_id="your-index-id",
-    document_ids=["doc-123", "doc-456"],
-    wait=True,
-    poll_interval=1.0,
-    timeout=300.0
-)
-
-# Delete a document and wait for completion
-task = client.document.delete(
-    index_id="your-index-id",
-    document_id="doc-123",
-    wait=True,
-    poll_interval=1.0,
-    timeout=300.0
-)
-
-# Get task status (with optional waiting)
-status = client.task.get_status(
-    task_id="task-123",
-    wait=True,
-    poll_interval=1.0,
-    timeout=300.0
-)
+    mw.delete_document("assistant", "chat-42")   # forget everything from one document
 ```
 
-### Asynchronous Client
+Async:
 
 ```python
 import asyncio
-from ulroy.async_client import AsyncUlroyClient
+from memwell_client import AsyncMemwellClient
 
 async def main():
-    # Initialize the client
-    client = AsyncUlroyClient(api_key="your-api-key")
-
-    # List all indexes
-    indexes = await client.index.list()
-
-    # Query a specific index
-    results = await client.index.query(
-        index_id="your-index-id",
-        query="your search query",
-        top_k=10
-    )
-
-    # List documents in an index
-    documents = await client.document.list(index_id="your-index-id")
-
-    # Index a document and wait for completion
-    task = await client.document.index(
-        index_id="your-index-id",
-        document_id="doc-123",
-        content="Your document content",
-        metadata={"source": "example"},
-        wait=True,  # Wait for indexing to complete
-        poll_interval=1.0,  # Check status every second
-        timeout=300.0  # Timeout after 5 minutes
-    )
-
-    # Delete entries from an index and wait for completion
-    task = await client.index.delete_entries(
-        index_id="your-index-id",
-        document_ids=["doc-123", "doc-456"],
-        wait=True,
-        poll_interval=1.0,
-        timeout=300.0
-    )
-
-    # Delete a document and wait for completion
-    task = await client.document.delete(
-        index_id="your-index-id",
-        document_id="doc-123",
-        wait=True,
-        poll_interval=1.0,
-        timeout=300.0
-    )
-
-    # Get task status (with optional waiting)
-    status = await client.task.get_status(
-        task_id="task-123",
-        wait=True,
-        poll_interval=1.0,
-        timeout=300.0
-    )
-
-    # Close the client
-    await client.close()
+    async with AsyncMemwellClient() as mw:          # same defaults as MemwellClient
+        await mw.add("assistant", "Meeting with Sam moved to Friday", create=True)
+        print(await mw.search("assistant", "when is the meeting with Sam?"))
 
 asyncio.run(main())
 ```
 
-## Task Polling
+## Configuration
 
-Both the synchronous and asynchronous clients support polling for long-running tasks. This is useful for operations like indexing documents or deleting entries. The polling functionality is built into the helper functions and can be controlled with the following parameters:
+| Setting | Constructor argument | Environment variable | Default |
+| --- | --- | --- | --- |
+| Server URL | `base_url` | `MEMWELL_URL` | `http://127.0.0.1:8000` |
+| API key | `api_key` | `MEMWELL_API_KEY` | none (only needed if the server sets one) |
+| Timeout (s) | `timeout` | - | `30` |
 
-- `wait`: Whether to wait for the task to complete (default: `False`)
-- `poll_interval`: How often to check the task status in seconds (default: `1.0`)
-- `timeout`: Maximum time to wait for task completion in seconds (default: `300.0`)
+## Methods
 
-When `wait=True`, the helper function will poll the task status until it completes or times out. If the task fails, an exception will be raised. If the task times out, a `TimeoutError` will be raised.
+| Method | Server endpoint |
+| --- | --- |
+| `health()` | `GET /health` |
+| `list_collections()` / `create_collection(name, description="")` | `GET`/`POST /v1/collections` |
+| `get_collection(name)` / `delete_collection(name)` | `GET`/`DELETE /v1/collections/{name}` |
+| `add(collection, items, chunk=True, create=False)` | `POST .../memories` |
+| `search(collection, query, k=10, mode="hybrid", filter=None)` | `POST .../search` |
+| `list_memories(collection, limit=50, offset=0, document_id=None)` | `GET .../memories` |
+| `get_memory(collection, id)` / `delete_memory(collection, id)` | `GET`/`DELETE .../memories/{id}` |
+| `update_metadata(collection, id, metadata, replace=False)` | `PATCH .../memories/{id}` |
+| `delete(collection, ids=(), filter=None)` / `delete_document(collection, document_id)` | `POST .../delete` |
 
-## Available Helper Functions
+`items` for `add` can be a string, a dict `{"text", "metadata", "document_id"}`, or a list of
+either. `mode` is `"vector"`, `"keyword"` or `"hybrid"`. Errors from the server raise
+`MemwellAPIError` with `.status_code` and `.detail`.
 
-### Index Helpers
+## Development
 
-- `list()`: List all indexes
-- `get(index_id)`: Get a specific index
-- `create(name, description)`: Create a new index
-- `delete(index_id)`: Delete an index
-- `query(index_id, query, top_k)`: Query an index
-- `delete_entries(index_id, document_ids, wait=False, poll_interval=1.0, timeout=300.0)`: Delete entries from an index
-
-### Document Helpers
-
-- `list(index_id)`: List documents in an index
-- `get(index_id, document_id)`: Get a specific document
-- `index(index_id, document_id, content, metadata, wait=False, poll_interval=1.0, timeout=300.0)`: Index a document
-- `delete(index_id, document_id, wait=False, poll_interval=1.0, timeout=300.0)`: Delete a document
-
-### Task Helpers
-
-- `get_status(task_id, wait=False, poll_interval=1.0, timeout=300.0)`: Get the status of a task
-
-## Documentation
-
-For detailed documentation, please visit [our documentation site](https://ulroy-client.readthedocs.io).
+```bash
+uv sync
+uv run pytest                 # unit tests; integration test is skipped
+MEMWELL_URL=http://127.0.0.1:8000 uv run pytest   # also run against a live server
+uv run ruff check . && uv run ruff format --check .
+```
 
 ## Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+Pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues
+privately as described in [SECURITY.md](SECURITY.md).
+
+## History
+
+This repository was previously the client for a hosted service called Ulroy. Version 0.1.0 of
+`memwell-client` is a rewrite for the self-hosted memwell API; the old `ulroy` package API is
+not compatible.
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details. 
+MIT. See [LICENSE](LICENSE).
