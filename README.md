@@ -1,5 +1,7 @@
 # memwell-python
 
+[![CI](https://github.com/Skelf-Research/memwell-python/actions/workflows/ci.yml/badge.svg)](https://github.com/Skelf-Research/memwell-python/actions/workflows/ci.yml) [![License](https://img.shields.io/github/license/Skelf-Research/memwell-python)](LICENSE)
+
 Python client for [memwell](https://github.com/Skelf-Research/memwell), a self-hosted memory
 store for AI agents. It has a blocking client and an asyncio client with the same methods,
 and depends only on `httpx`.
