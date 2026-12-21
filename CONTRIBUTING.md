@@ -24,4 +24,10 @@ uv run pytest
 Bug reports should include what you ran, what you expected and what happened. Issues labelled
 `good first issue` are a good place to start.
 
+## Releasing
+
+1. Move the `[Unreleased]` entries in `CHANGELOG.md` under a new `## [X.Y.Z] - YYYY-MM-DD` heading and set the same version in `pyproject.toml`.
+2. Commit, then tag and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. The Release workflow creates the GitHub Release with that changelog section as its notes. It fails if the section is missing.
+
 By contributing you agree that your work is released under the MIT License.
