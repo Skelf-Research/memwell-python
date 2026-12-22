@@ -1,5 +1,7 @@
 import asyncio
 import json
+import subprocess
+import sys
 
 import httpx
 import pytest
@@ -98,3 +100,29 @@ def test_async_client():
     assert added[0]["metadata"] == {"x": 1}
     assert results[0]["text"] == "hit"
     assert log[1][3] == {"query": "a", "k": 10, "mode": "hybrid", "filter": {}}
+
+
+def test_langchain_is_optional():
+    # A clean interpreter also works when another test has already imported LangChain.
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import importlib.util
+import sys
+
+import memwell_client
+
+assert "langchain_core" not in sys.modules
+if importlib.util.find_spec("langchain_core") is None:
+    try:
+        import memwell_client.langchain
+    except ImportError as exc:
+        assert "memwell-client[langchain]" in str(exc)
+    else:
+        raise AssertionError("Expected the missing extra to be explained")
+""",
+        ],
+        check=True,
+    )

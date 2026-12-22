@@ -83,6 +83,76 @@ asyncio.run(main())
 either. `mode` is `"vector"`, `"keyword"` or `"hybrid"`. Errors from the server raise
 `MemwellAPIError` with `.status_code` and `.detail`.
 
+## Use with LangChain
+
+Install the optional `langchain` extra (this pulls in `langchain-core` without adding it to the
+base package):
+
+```bash
+uv add "memwell-client[langchain] @ git+https://github.com/Skelf-Research/memwell-python"
+# or
+pip install "memwell-client[langchain] @ git+https://github.com/Skelf-Research/memwell-python"
+```
+
+`MemwellVectorStore` wraps `MemwellClient` or `AsyncMemwellClient` as a LangChain `VectorStore`.
+Embeddings stay on the memwell server (`store.embeddings` is `None`, and any `embedding` passed to
+`from_texts` / `afrom_texts` is ignored).
+
+```python
+from memwell_client import MemwellClient
+from memwell_client.langchain import MemwellVectorStore
+
+with MemwellClient() as mw:
+    store = MemwellVectorStore(mw, "assistant", mode="hybrid", create=True)
+    ids = store.add_texts(
+        ["The user prefers short answers", "The user is learning Rust"],
+        metadatas=[{"kind": "preference"}, {"kind": "fact"}],
+    )
+
+    hits = store.similarity_search_with_score("what is the user learning?", k=2)
+    retriever = store.as_retriever(search_kwargs={"k": 2, "filter": {"kind": "preference"}})
+    docs = retriever.invoke("answer style")
+
+    store.delete(ids)
+```
+
+Async usage accepts `AsyncMemwellClient` directly (or alongside a sync client via `async_client=`):
+
+```python
+import asyncio
+from memwell_client import AsyncMemwellClient
+from memwell_client.langchain import MemwellVectorStore
+
+async def main():
+    async with AsyncMemwellClient() as mw:
+        store = MemwellVectorStore(mw, "assistant")
+        await store.aadd_texts(["Meeting with Sam moved to Friday"], ids=["note-1"])
+        docs = await store.as_retriever().ainvoke("when is the meeting with Sam?")
+        print(docs)
+
+asyncio.run(main())
+```
+
+Notes:
+
+- Search results expose the server ID as a string in `Document.id` and as an integer in
+  `metadata["memwell_id"]`. If you pass custom IDs, `add_texts` returns them and stores them
+  in `metadata["lc_id"]`. Use distinct names like `note-1` to avoid numeric ID collisions.
+- `get_by_ids` and `delete(ids=...)` accept server IDs or custom IDs. They page through the
+  collection to check for ambiguous matches before deleting. For large collections with known
+  numeric server IDs, the client's direct `get_memory` and `delete` methods avoid this scan.
+  Use `delete(filter=...)` separately.
+- **Chunking:** `add_texts` sends `chunk=False` by default because LangChain callers chunk text
+  before storing.
+- Hybrid and keyword scores are returned as supplied by the server. Use
+  `similarity_search_with_score` for raw scores. Only vector mode supports
+  `similarity_search_with_relevance_scores`, which maps cosine scores from
+  [-1, 1] to the [0, 1] range LangChain expects.
+- **Client ownership:** Clients passed into `MemwellVectorStore` or `from_texts` / `afrom_texts`
+  remain owned by the caller and are not closed by `store.close()` / `store.aclose()`. Clients
+  created internally by `from_texts` / `afrom_texts` (when `client` is omitted) are closed by
+  `store.close()` / `await store.aclose()` or context-manager exit.
+
 ## Development
 
 ```bash
