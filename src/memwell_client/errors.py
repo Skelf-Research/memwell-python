@@ -5,6 +5,10 @@ class MemwellError(Exception):
     """Base class for client errors."""
 
 
+class MemwellConnectionError(MemwellError):
+    """A network connection or transport operation failed."""
+
+
 class MemwellAPIError(MemwellError):
     """The server answered with an error status."""
 

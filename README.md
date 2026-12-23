@@ -82,6 +82,9 @@ asyncio.run(main())
 `items` for `add` can be a string, a dict `{"text", "metadata", "document_id"}`, or a list of
 either. `mode` is `"vector"`, `"keyword"` or `"hybrid"`. Errors from the server raise
 `MemwellAPIError` with `.status_code` and `.detail`.
+Network and timeout failures raise `MemwellConnectionError`, naming the server URL
+and preserving the original transport error as `__cause__`. Both error types inherit
+from `MemwellError`.
 
 ## Use with LangChain
 
