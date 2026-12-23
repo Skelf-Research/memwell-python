@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Validation errors (422) have a readable message while preserving the raw detail (#7).
+
 ### Changed
 
 - Rewritten as `memwell-client` for self-hosted memwell servers; the old `ulroy` package API is not compatible.
