@@ -83,6 +83,10 @@ asyncio.run(main())
 either. `mode` is `"vector"`, `"keyword"` or `"hybrid"`. Errors from the server raise
 `MemwellAPIError` with `.status_code` and `.detail`.
 
+`delete` takes an iterable of integer IDs, such as `ids=[12]` for one memory.
+Strings, bytes, scalar integers and iterables containing non-integers raise `TypeError`
+before a request is sent. This applies to both clients.
+
 ## Use with LangChain
 
 Install the optional `langchain` extra (this pulls in `langchain-core` without adding it to the

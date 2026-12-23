@@ -109,7 +109,17 @@ class _Requests:
 
     @staticmethod
     def delete(collection: str, ids: Iterable[int] = (), filter: Mapping[str, Any] | None = None):
-        body = {"ids": list(ids), "filter": dict(filter or {})}
+        if isinstance(ids, (str, bytes, bytearray)):
+            raise TypeError("ids must be a list of integers, not a string")
+        try:
+            values = list(ids)
+        except TypeError as exc:
+            raise TypeError(
+                "ids must be an iterable of integers; pass a single ID as [id]"
+            ) from exc
+        if any(not isinstance(value, int) or isinstance(value, bool) for value in values):
+            raise TypeError("ids must contain only integers")
+        body = {"ids": values, "filter": dict(filter or {})}
         return "POST", f"/v1/collections/{collection}/delete", {"json": body}
 
     @staticmethod

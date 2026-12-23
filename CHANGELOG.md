@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `delete(ids="12")` raises `TypeError` instead of deleting memories 1 and 2 (#8).
+
 ### Changed
 
 - Rewritten as `memwell-client` for self-hosted memwell servers; the old `ulroy` package API is not compatible.
