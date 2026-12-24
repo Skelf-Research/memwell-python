@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 import httpx
 
-from memwell_client.errors import MemwellAPIError
+from memwell_client.errors import MemwellAPIError, MemwellConnectionError
 
 DEFAULT_URL = "http://127.0.0.1:8000"
 SearchMode = Literal["vector", "keyword", "hybrid"]
@@ -149,7 +149,13 @@ class MemwellClient:
 
     def _call(self, spec) -> Any:
         method, path, kwargs = spec
-        return _check(self._http.request(method, path, **kwargs))
+        try:
+            response = self._http.request(method, path, **kwargs)
+        except httpx.TransportError as exc:
+            raise MemwellConnectionError(
+                f"Could not reach memwell at {self.base_url} ({exc}). Is 'memwell serve' running?"
+            ) from exc
+        return _check(response)
 
     def health(self) -> dict[str, Any]:
         return self._call(_Requests.health())
@@ -241,7 +247,13 @@ class AsyncMemwellClient:
 
     async def _call(self, spec) -> Any:
         method, path, kwargs = spec
-        return _check(await self._http.request(method, path, **kwargs))
+        try:
+            response = await self._http.request(method, path, **kwargs)
+        except httpx.TransportError as exc:
+            raise MemwellConnectionError(
+                f"Could not reach memwell at {self.base_url} ({exc}). Is 'memwell serve' running?"
+            ) from exc
+        return _check(response)
 
     async def health(self) -> dict[str, Any]:
         return await self._call(_Requests.health())
