@@ -126,3 +126,37 @@ if importlib.util.find_spec("langchain_core") is None:
         ],
         check=True,
     )
+
+
+def delete_with_client(ids, log, use_async):
+    transport = httpx.MockTransport(make_handler(log))
+    if use_async:
+
+        async def run():
+            async with AsyncMemwellClient("http://mw.test", transport=transport) as client:
+                return await client.delete("notes", ids=ids)
+
+        return asyncio.run(run())
+    with MemwellClient("http://mw.test", transport=transport) as client:
+        return client.delete("notes", ids=ids)
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize(
+    "ids", ["12", b"12", bytearray(b"12"), 12, None, ["1", "2"], [True], [1, 2.5]]
+)
+def test_delete_rejects_invalid_ids_without_sending_request(ids, use_async):
+    log = []
+    with pytest.raises(TypeError, match="ids must"):
+        delete_with_client(ids, log, use_async)
+    assert log == []
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("kind", ["list", "tuple", "generator"])
+def test_delete_preserves_integer_iterables(kind, use_async):
+    ids = {"list": [1, 2], "tuple": (1, 2), "generator": (value for value in (1, 2))}[kind]
+    log = []
+    assert delete_with_client(ids, log, use_async) == 2
+    assert len(log) == 1
+    assert log[0][3] == {"ids": [1, 2], "filter": {}}
