@@ -82,6 +82,13 @@ asyncio.run(main())
 `items` for `add` can be a string, a dict `{"text", "metadata", "document_id"}`, or a list of
 either. `mode` is `"vector"`, `"keyword"` or `"hybrid"`. Errors from the server raise
 `MemwellAPIError` with `.status_code` and `.detail`.
+Network and timeout failures raise `MemwellConnectionError`, naming the server URL
+and preserving the original transport error as `__cause__`. Both error types inherit
+from `MemwellError`.
+
+`delete` takes an iterable of integer IDs, such as `ids=[12]` for one memory.
+Strings, bytes, scalar integers and iterables containing non-integers raise `TypeError`
+before a request is sent. This applies to both clients.
 
 ## Use with LangChain
 

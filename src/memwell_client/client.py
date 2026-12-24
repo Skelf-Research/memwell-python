@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 import httpx
 
-from memwell_client.errors import MemwellAPIError
+from memwell_client.errors import MemwellAPIError, MemwellConnectionError
 
 DEFAULT_URL = "http://127.0.0.1:8000"
 SearchMode = Literal["vector", "keyword", "hybrid"]
@@ -109,7 +109,17 @@ class _Requests:
 
     @staticmethod
     def delete(collection: str, ids: Iterable[int] = (), filter: Mapping[str, Any] | None = None):
-        body = {"ids": list(ids), "filter": dict(filter or {})}
+        if isinstance(ids, (str, bytes, bytearray)):
+            raise TypeError("ids must be a list of integers, not a string")
+        try:
+            values = list(ids)
+        except TypeError as exc:
+            raise TypeError(
+                "ids must be an iterable of integers; pass a single ID as [id]"
+            ) from exc
+        if any(not isinstance(value, int) or isinstance(value, bool) for value in values):
+            raise TypeError("ids must contain only integers")
+        body = {"ids": values, "filter": dict(filter or {})}
         return "POST", f"/v1/collections/{collection}/delete", {"json": body}
 
     @staticmethod
@@ -139,7 +149,13 @@ class MemwellClient:
 
     def _call(self, spec) -> Any:
         method, path, kwargs = spec
-        return _check(self._http.request(method, path, **kwargs))
+        try:
+            response = self._http.request(method, path, **kwargs)
+        except httpx.TransportError as exc:
+            raise MemwellConnectionError(
+                f"Could not reach memwell at {self.base_url} ({exc}). Is 'memwell serve' running?"
+            ) from exc
+        return _check(response)
 
     def health(self) -> dict[str, Any]:
         return self._call(_Requests.health())
@@ -231,7 +247,13 @@ class AsyncMemwellClient:
 
     async def _call(self, spec) -> Any:
         method, path, kwargs = spec
-        return _check(await self._http.request(method, path, **kwargs))
+        try:
+            response = await self._http.request(method, path, **kwargs)
+        except httpx.TransportError as exc:
+            raise MemwellConnectionError(
+                f"Could not reach memwell at {self.base_url} ({exc}). Is 'memwell serve' running?"
+            ) from exc
+        return _check(response)
 
     async def health(self) -> dict[str, Any]:
         return await self._call(_Requests.health())
