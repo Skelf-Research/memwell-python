@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Validation errors (422) have a readable message while preserving the raw detail (#7).
 - `delete(ids="12")` raises `TypeError` instead of deleting memories 1 and 2 (#8).
 
 ### Changed

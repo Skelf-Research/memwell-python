@@ -15,4 +15,19 @@ class MemwellAPIError(MemwellError):
     def __init__(self, status_code: int, detail: object):
         self.status_code = status_code
         self.detail = detail
-        super().__init__(f"memwell API error {status_code}: {detail}")
+        message = str(detail)
+        if isinstance(detail, list) and detail:
+            parts = []
+            for error in detail:
+                if not isinstance(error, dict) or "msg" not in error:
+                    parts.append(str(error))
+                    continue
+                location = error.get("loc", ())
+                location = (
+                    ".".join(map(str, location))
+                    if isinstance(location, (list, tuple))
+                    else str(location)
+                )
+                parts.append(f"{location}: {error['msg']}" if location else str(error["msg"]))
+            message = "; ".join(parts)
+        super().__init__(f"memwell API error {status_code}: {message}")
