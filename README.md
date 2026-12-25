@@ -160,6 +160,47 @@ Notes:
   created internally by `from_texts` / `afrom_texts` (when `client` is omitted) are closed by
   `store.close()` / `await store.aclose()` or context-manager exit.
 
+## Use with LlamaIndex
+
+Install the optional framework extra:
+
+```bash
+pip install "memwell-client[llama-index] @ git+https://github.com/Skelf-Research/memwell-python"
+```
+
+```python
+from memwell_client import MemwellClient
+from memwell_client.llama_index import MemwellRetriever
+
+with MemwellClient() as mw:
+    retriever = MemwellRetriever(mw, "assistant", k=3, mode="hybrid",
+                                 filter={"kind": "preference"})
+    for hit in retriever.retrieve("what answer style does the user prefer?"):
+        print(hit.score, hit.node.text, hit.node.metadata)
+```
+
+Memwell embeds on the server; `QueryBundle.embedding` is ignored. Results are
+`NodeWithScore` objects with string server IDs and raw server scores. Metadata
+includes authoritative `document_id` and `collection` keys, replacing same-named
+user metadata without modifying the original mapping.
+
+`await retriever.aretrieve("query")` uses an `AsyncMemwellClient` supplied as
+`async_client=`. Without one, it runs the supplied sync client in a worker thread,
+using that client's endpoint and credentials. Callers own and close both clients.
+Retrieval itself needs no LLM or client embedding model.
+
+A query engine can also use this retriever. The following illustrative example
+requires a separately configured LlamaIndex LLM and its provider dependencies;
+answer synthesis has independent model and credential requirements:
+
+```python
+from llama_index.core.query_engine import RetrieverQueryEngine
+
+# Within the client context above, after configuring your LlamaIndex LLM:
+query_engine = RetrieverQueryEngine.from_args(retriever)
+response = query_engine.query("what answer style does the user prefer?")
+```
+
 ## Development
 
 ```bash

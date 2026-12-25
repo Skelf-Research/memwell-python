@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Optional LlamaIndex `MemwellRetriever` with sync and async retrieval using server-side embeddings.
+
 - `MemwellConnectionError` for network failures, so callers can catch network and API errors with `MemwellError` (#6).
 
 - Blocking and asyncio clients with the same methods, depending only on `httpx`.
