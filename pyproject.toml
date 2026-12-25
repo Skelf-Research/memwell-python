@@ -25,6 +25,7 @@ Documentation = "https://skelf-research.github.io/memwell-docs/"
 Server = "https://github.com/Skelf-Research/memwell"
 
 [project.optional-dependencies]
+llama-index = ["llama-index-core>=0.14,<0.15"]
 langchain = [
     "langchain-core>=1.0,<2",
 ]
