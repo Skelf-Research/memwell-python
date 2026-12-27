@@ -30,6 +30,8 @@ def make_handler(log):
             return httpx.Response(200, json={"results": [{"id": 1, "text": "hit", "score": 1.0}]})
         if path.endswith("/delete"):
             return httpx.Response(200, json={"deleted": 2})
+        if "/memories/" in path and request.method == "DELETE":
+            return httpx.Response(200, json={"deleted": 1})
         if path == "/v1/collections/missing":
             return httpx.Response(404, json={"detail": "Collection 'missing' not found"})
         return httpx.Response(200, json={"collections": []})
@@ -59,6 +61,128 @@ def test_sync_requests_match_the_api():
     assert log[2][3] == {"query": "hi", "k": 3, "mode": "keyword", "filter": {"user": "a"}}
     assert log[3][3] == {"ids": [], "filter": {"document_id": "doc-1"}}
     assert all(entry[4] == "Bearer k" for entry in log)
+
+
+@pytest.mark.parametrize(
+    ("call", "expected"),
+    [
+        (
+            lambda c: c.create_collection("notes"),
+            ("POST", "/v1/collections", {}, {"name": "notes", "description": ""}),
+        ),
+        (
+            lambda c: c.create_collection("notes", "Work notes"),
+            ("POST", "/v1/collections", {}, {"name": "notes", "description": "Work notes"}),
+        ),
+        (
+            lambda c: c.get_collection("notes"),
+            ("GET", "/v1/collections/notes", {}, None),
+        ),
+        (
+            lambda c: c.delete_collection("notes"),
+            ("DELETE", "/v1/collections/notes", {}, None),
+        ),
+        (
+            lambda c: c.list_memories("notes"),
+            ("GET", "/v1/collections/notes/memories", {"limit": "50", "offset": "0"}, None),
+        ),
+        (
+            lambda c: c.list_memories("notes", limit=10, offset=20, document_id="doc-1"),
+            (
+                "GET",
+                "/v1/collections/notes/memories",
+                {"limit": "10", "offset": "20", "document_id": "doc-1"},
+                None,
+            ),
+        ),
+        (
+            lambda c: c.get_memory("notes", 42),
+            ("GET", "/v1/collections/notes/memories/42", {}, None),
+        ),
+        (
+            lambda c: c.delete_memory("notes", 42),
+            ("DELETE", "/v1/collections/notes/memories/42", {}, None),
+        ),
+        (
+            lambda c: c.update_metadata("notes", 42, {"tag": "v1"}),
+            (
+                "PATCH",
+                "/v1/collections/notes/memories/42",
+                {},
+                {"metadata": {"tag": "v1"}, "replace": False},
+            ),
+        ),
+        (
+            lambda c: c.update_metadata("notes", 42, {"tag": "v2"}, replace=True),
+            (
+                "PATCH",
+                "/v1/collections/notes/memories/42",
+                {},
+                {"metadata": {"tag": "v2"}, "replace": True},
+            ),
+        ),
+        (
+            lambda c: c.delete("notes", ids=[1, 2]),
+            ("POST", "/v1/collections/notes/delete", {}, {"ids": [1, 2], "filter": {}}),
+        ),
+        (
+            lambda c: c.delete("notes", filter={"source": "wiki"}),
+            (
+                "POST",
+                "/v1/collections/notes/delete",
+                {},
+                {"ids": [], "filter": {"source": "wiki"}},
+            ),
+        ),
+        (
+            lambda c: c.delete("notes", ids=[3], filter={"source": "wiki"}),
+            (
+                "POST",
+                "/v1/collections/notes/delete",
+                {},
+                {"ids": [3], "filter": {"source": "wiki"}},
+            ),
+        ),
+    ],
+    ids=[
+        "create_collection_default",
+        "create_collection_description",
+        "get_collection",
+        "delete_collection",
+        "list_memories_default",
+        "list_memories_filtered",
+        "get_memory",
+        "delete_memory",
+        "update_metadata_merge",
+        "update_metadata_replace",
+        "delete_by_ids",
+        "delete_by_filter",
+        "delete_by_ids_and_filter",
+    ],
+)
+def test_client_method_request_shapes(call, expected):
+    log = []
+    with MemwellClient(
+        "http://mw.test/", api_key="k", transport=httpx.MockTransport(make_handler(log))
+    ) as c:
+        call(c)
+
+    assert len(log) == 1
+    assert log[0][:4] == expected
+    assert log[0][4] == "Bearer k"
+
+
+def test_empty_api_key_overrides_env(monkeypatch):
+    monkeypatch.setenv("MEMWELL_API_KEY", "envkey")
+    log = []
+    with MemwellClient(
+        "http://mw.test", api_key="", transport=httpx.MockTransport(make_handler(log))
+    ) as c:
+        assert "authorization" not in c._http.headers
+        c.health()
+
+    assert len(log) == 1
+    assert log[0][4] is None
 
 
 def test_errors_raise_with_detail():
